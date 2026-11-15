@@ -29,4 +29,10 @@ async function getDeviceInfo(): Promise<DeviceInfo> {
   };
 }
 
-export { getDeviceInfo };
+// The device's IANA time zone and locale, e.g. Africa/Lagos and en-NG.
+function getDeviceLocale() {
+  const { timeZone, locale } = Intl.DateTimeFormat().resolvedOptions();
+  return { timezone: timeZone, locale };
+}
+
+export { getDeviceInfo, getDeviceLocale };

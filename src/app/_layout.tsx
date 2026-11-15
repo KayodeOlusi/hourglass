@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
 import { useSession } from '@/store/session';
+import { startSync } from '@/sync';
 import { useTheme } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -29,10 +30,16 @@ export default function RootLayout() {
   const session = useSession((state) => state.status);
   const ready = (fontsLoaded || !!fontError) && session !== 'loading';
   const signedIn = session === 'signed-in';
+  const userId = useSession((state) => state.user?.id);
 
   useEffect(() => {
     useSession.getState().hydrate();
   }, []);
+
+  // Offline-first: keep the local database in sync with the server while signed in.
+  useEffect(() => {
+    if (signedIn && userId) return startSync(userId);
+  }, [signedIn, userId]);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
@@ -63,6 +70,18 @@ export default function RootLayout() {
         </Stack.Protected>
         <Stack.Protected guard={signedIn}>
           <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="event/[id]" />
+          <Stack.Screen name="event/edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="note/[id]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="note/pick" options={{ presentation: 'modal' }} />
+          {/* Draws its own bottom sheet (components/global/bottom-sheet) over the current screen. */}
+          <Stack.Screen
+            name="ai"
+            options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }}
+          />
+          <Stack.Screen name="upcoming" />
+          <Stack.Screen name="account/edit" />
+          <Stack.Screen name="account/privacy" />
         </Stack.Protected>
       </Stack>
     </ThemeProvider>

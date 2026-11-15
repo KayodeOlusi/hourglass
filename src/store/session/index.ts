@@ -5,6 +5,28 @@ import type { User } from '@/services/types';
 
 const KEYS = { access: 'session.access', refresh: 'session.refresh', user: 'session.user' } as const;
 
+// Background sync usually runs while the phone is locked, so the session must be readable after the
+// first unlock (the default only allows reads while unlocked). Stays on this device.
+const STORE_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+};
+// Set once existing items have been re-saved with STORE_OPTIONS.
+const ACCESS_MIGRATED = 'session.access_migrated';
+
+const save = (key: string, value: string) => SecureStore.setItemAsync(key, value, STORE_OPTIONS);
+
+// The keychain keeps an item's original access level when it's overwritten, so older items are
+// deleted and saved again.
+async function migrateAccess(values: Record<string, string | null>) {
+  if (await SecureStore.getItemAsync(ACCESS_MIGRATED)) return;
+  for (const [key, value] of Object.entries(values)) {
+    if (value === null) continue;
+    await SecureStore.deleteItemAsync(key);
+    await save(key, value);
+  }
+  await save(ACCESS_MIGRATED, '1');
+}
+
 type Session = {
   user: User;
   accessToken: string;
@@ -19,6 +41,7 @@ type SessionState = {
   hydrate: () => Promise<void>;
   setSession: (session: Session) => Promise<void>;
   setTokens: (accessToken: string, refreshToken: string) => Promise<void>;
+  setUser: (user: User) => Promise<void>;
   clear: () => Promise<void>;
 };
 
@@ -38,6 +61,7 @@ const useSession = create<SessionState>((set) => ({
         SecureStore.getItemAsync(KEYS.user),
       ]);
       if (!refreshToken || !user) return set({ status: 'signed-out' });
+      await migrateAccess({ [KEYS.access]: accessToken, [KEYS.refresh]: refreshToken, [KEYS.user]: user }).catch(() => {});
       set({ status: 'signed-in', accessToken, refreshToken, user: JSON.parse(user) });
     } catch {
       set({ status: 'signed-out' }); // unreadable storage: start over rather than hang on the splash
@@ -46,19 +70,24 @@ const useSession = create<SessionState>((set) => ({
 
   async setSession({ user, accessToken, refreshToken }) {
     await Promise.all([
-      SecureStore.setItemAsync(KEYS.access, accessToken),
-      SecureStore.setItemAsync(KEYS.refresh, refreshToken),
-      SecureStore.setItemAsync(KEYS.user, JSON.stringify(user)),
+      save(KEYS.access, accessToken),
+      save(KEYS.refresh, refreshToken),
+      save(KEYS.user, JSON.stringify(user)),
     ]);
     set({ status: 'signed-in', user, accessToken, refreshToken });
   },
 
   async setTokens(accessToken, refreshToken) {
     await Promise.all([
-      SecureStore.setItemAsync(KEYS.access, accessToken),
-      SecureStore.setItemAsync(KEYS.refresh, refreshToken),
+      save(KEYS.access, accessToken),
+      save(KEYS.refresh, refreshToken),
     ]);
     set({ accessToken, refreshToken });
+  },
+
+  async setUser(user) {
+    await save(KEYS.user, JSON.stringify(user));
+    set({ user });
   },
 
   async clear() {

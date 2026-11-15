@@ -4,7 +4,7 @@ import Endpoints from '@/services/endpoints';
 import type { RefreshResponse } from '@/services/types';
 import { useSession } from '@/store/session';
 
-type Params = Record<string, string | number | boolean>;
+type Params = Record<string, string | number | boolean | undefined>; // undefined values are dropped
 type RetryConfig = InternalAxiosRequestConfig & { _retried?: boolean };
 
 const instance = create({

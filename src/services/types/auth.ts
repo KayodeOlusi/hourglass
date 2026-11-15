@@ -22,6 +22,8 @@ type SignInBody = {
   nonce: string;
   first_name?: string;
   last_name?: string;
+  timezone?: string; // seeds the user's settings on first sign-in
+  locale?: string;
   device: Device;
 };
 

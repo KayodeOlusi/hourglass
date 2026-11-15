@@ -15,6 +15,8 @@ const colors = {
     navy: '#1E3061',
     navySoft: '#EBEFF8',
     onNavy: '#FFFFFF', // text on navy fills; not in Figma, picked for contrast
+    danger: '#D9534F',
+    overlay: 'rgba(8, 12, 24, 0.45)',
   },
   dark: {
     bg: '#0E1424',
@@ -29,6 +31,8 @@ const colors = {
     navy: '#9DB4E8',
     navySoft: '#1B2540',
     onNavy: '#0E1424',
+    danger: '#E5736F',
+    overlay: 'rgba(0, 0, 0, 0.55)',
   },
 } as const;
 
@@ -58,7 +62,18 @@ const type = {
   button: { fontFamily: fonts.semibold, fontSize: 15 },
   label: { fontFamily: fonts.medium, fontSize: 13 },
   eyebrow: { fontFamily: fonts.semibold, fontSize: 12.5, letterSpacing: 0.75, textTransform: 'uppercase' },
+  title: { fontFamily: fonts.bold, fontSize: 26, letterSpacing: -0.52, lineHeight: 28.6 },
+  itemTitle: { fontFamily: fonts.semibold, fontSize: 16.5 },
+  rowTitle: { fontFamily: fonts.semibold, fontSize: 15.5 },
+  rowLabel: { fontFamily: fonts.medium, fontSize: 15 },
+  meta: { fontFamily: fonts.regular, fontSize: 13.5 },
+  preview: { fontFamily: fonts.regular, fontSize: 13.5, lineHeight: 20.93 },
+  paragraph: { fontFamily: fonts.regular, fontSize: 14.5, lineHeight: 23.93 },
+  editor: { fontFamily: fonts.regular, fontSize: 16, lineHeight: 28 },
+  stat: { fontFamily: fonts.bold, fontSize: 23 },
   caption: { fontFamily: fonts.regular, fontSize: 12 },
+  captionMedium: { fontFamily: fonts.medium, fontSize: 12 },
+  badge: { fontFamily: fonts.semibold, fontSize: 9 },
   tabLabel: { fontFamily: fonts.medium, fontSize: 10.5 },
 } as const;
 
@@ -85,6 +100,14 @@ const brand = {
   mark: '#BE9A44', // mark on the splash tile and app icon (hourglass-mark-splash.svg)
 } as const;
 
+// Fixed gradient colors (the same in light and dark): navy hero cards and gold accents.
+const gradients = {
+  hero: { from: '#1E3061', to: '#16244C', glow: '#4A5DC4', gold: '#BE9A44' },
+  gold: { from: '#BE9A44', to: '#977829' },
+  aiCard: { from: '#1E3061', to: '#22386E' },
+  ring: { from: '#1E3061', to: '#BE9A44' },
+} as const;
+
 const spacing = {
   screenX: 22,
   listGap: 11,
@@ -92,7 +115,7 @@ const spacing = {
   minTapTarget: 44,
 } as const;
 
-export { colors, fonts, type, radius, shadow, brand, spacing };
+export { colors, fonts, type, radius, shadow, brand, gradients, spacing };
 export type ColorScheme = keyof typeof colors;
 export type Colors = (typeof colors)[ColorScheme];
 export type TypeVariant = keyof typeof type;

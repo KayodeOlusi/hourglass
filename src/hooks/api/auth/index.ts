@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
-import { getDeviceInfo } from '@/lib/device';
+import { getDeviceInfo, getDeviceLocale } from '@/lib/device';
 import { signInWithApple, signInWithGoogle } from '@/lib/oauth';
 import { errorMessage } from '@/services/http';
 import { AuthRequests } from '@/services/requests';
 import type { AuthProvider } from '@/services/types';
 import { useSession } from '@/store/session';
+import { syncNow } from '@/sync';
 
 const providers = { apple: signInWithApple, google: signInWithGoogle };
 
@@ -27,6 +28,7 @@ function useAuth() {
       const res = await AuthRequests.signIn(provider, {
         ...credential,
         nonce: data.nonce,
+        ...getDeviceLocale(),
         device: await getDeviceInfo(),
       });
       await useSession.getState().setSession({
@@ -44,8 +46,10 @@ function useAuth() {
   }
 
   // Ends this device's session (or every device's). Signs out locally even if the server call fails.
+  // Pushes unsynced changes first, since signing out clears this device's data.
   async function logout(everywhere = false) {
     try {
+      await syncNow();
       await (everywhere ? AuthRequests.logoutAll() : AuthRequests.logout());
     } catch {
       // Already signed out locally below; the server session expires on its own.
