@@ -20,14 +20,18 @@ import { Alert, Linking, Platform, ScrollView, StyleSheet, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
+import { RecordingBar } from '@/components/ai/recording-bar';
+import { SummaryRow } from '@/components/ai/summary-row';
 import { Card } from '@/components/global/card';
 import { HeroGradient, LinearFill, SvgFill } from '@/components/global/gradient';
 import { IconButton } from '@/components/global/icon-button';
 import { Text } from '@/components/global/text';
 import { Touchable } from '@/components/global/touchable';
+import { AiBanner } from '@/components/notes/ai-banner';
 import { NoteCard } from '@/components/notes/note-card';
 import { useEventActions, useOccurrence } from '@/hooks/api/events';
 import { useNotes } from '@/hooks/api/notes';
+import { useRecording, useSummaries } from '@/hooks/api/summaries';
 import { useSettings } from '@/hooks/api/user';
 import { formatLeadTime, formatTimeRange, formatWeekdayDate } from '@/lib/format';
 import { displayLink, platformLabel } from '@/lib/links';
@@ -50,7 +54,10 @@ export default function EventDetailScreen() {
   const { notes } = useNotes({ event_id: id, occurrence_date: occurrence?.occurrence_date });
   const { updateEvent } = useEventActions();
   const { settings } = useSettings();
+  const recording = useRecording();
+  const { summaries } = useSummaries({ eventId: id, occurrenceDate: occurrence?.occurrence_date });
   const [copied, setCopied] = useState(false);
+  const [now] = useState(Date.now); // when the screen opened
 
   if (!occurrence) {
     return (
@@ -75,7 +82,13 @@ export default function EventDetailScreen() {
   const openNotes = () =>
     router.push({ pathname: '/note/[id]', params: { id: notes[0]?.id ?? 'new', ...occurrenceParams } });
 
+  const recordingThis = recording.isFor(event.id, occurrence.occurrence_date);
+  const hasSummary = recordingThis || summaries.length > 0 || notes.some((note) => note.source === 'ai_summary');
+  const ended = Date.parse(occurrence.ends_at) < now;
+  const aiParams = { eventId: event.id, date: occurrence.occurrence_date };
+
   // Opens the link in its app (or the browser), with the occurrence's notes ready for when you're back.
+  // AI notes aren't offered here: a call on this phone takes the mic (see src/summaries/recorder.ts).
   const join = async () => {
     if (!event.event_link) return router.push({ pathname: '/event/edit', params: { id: event.id } });
     openNotes();
@@ -178,6 +191,18 @@ export default function EventDetailScreen() {
           <Text variant="paragraph" color="dim">
             {event.description || 'No description.'}
           </Text>
+          {recordingThis && <RecordingBar style={styles.recording} />}
+          {summaries.map((summary) => (
+            <SummaryRow key={summary.id} summary={summary} />
+          ))}
+          {!hasSummary && !ended && !recording.active && (
+            <AiBanner
+              compact
+              title="Summarize with AI"
+              subtitle="Record the event — get notes automatically"
+              onPress={() => router.push({ pathname: '/ai', params: aiParams })}
+            />
+          )}
           {notes.map((note) => (
             <NoteCard
               key={note.id}
@@ -244,6 +269,7 @@ const styles = StyleSheet.create({
   linkTile: { width: 22, height: 22, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   linkText: { fontFamily: fonts.semibold, fontSize: 14.5 },
   notesTitle: { paddingTop: 14.5 },
+  recording: { marginTop: 4 },
   footer: { flexDirection: 'row', gap: 11, paddingTop: 15, paddingHorizontal: 20, borderTopWidth: 1 },
   notesButton: { width: 54, borderWidth: 1, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   join: {

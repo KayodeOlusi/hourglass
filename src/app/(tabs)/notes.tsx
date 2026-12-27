@@ -3,6 +3,7 @@ import { NotePencil, PencilSimple } from 'phosphor-react-native';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { SummaryRow } from '@/components/ai/summary-row';
 import { Card } from '@/components/global/card';
 import { Fab } from '@/components/global/fab';
 import { useTabBarSpace } from '@/components/global/tab-bar';
@@ -10,6 +11,7 @@ import { Text } from '@/components/global/text';
 import { AiBanner } from '@/components/notes/ai-banner';
 import { NoteCard } from '@/components/notes/note-card';
 import { useNoteActions, useNotes } from '@/hooks/api/notes';
+import { useSummaries } from '@/hooks/api/summaries';
 import type { Note } from '@/services/types';
 import { spacing, useTheme } from '@/theme';
 
@@ -19,6 +21,8 @@ export default function NotesScreen() {
   const { contentBottom } = useTabBarSpace();
   const { notes, loadMore, loaded } = useNotes();
   const { deleteNote } = useNoteActions();
+  const { summaries } = useSummaries();
+  const inFlight = summaries.filter((summary) => summary.status !== 'recording');
 
   const confirmDelete = (note: Note) =>
     Alert.alert('Delete note?', `"${note.title || 'Untitled note'}" will be deleted on all your devices.`, [
@@ -43,11 +47,15 @@ export default function NotesScreen() {
               </Text>
             </View>
             <View style={styles.banner}>
-              <AiBanner
-                title="AI note summaries"
-                subtitle="Let Hourglass listen and write notes for you."
-                onPress={() => router.push('/ai')}
-              />
+              {inFlight.length ? (
+                inFlight.map((summary) => <SummaryRow key={summary.id} summary={summary} showEvent />)
+              ) : (
+                <AiBanner
+                  title="AI note summaries"
+                  subtitle="Let Hourglass listen and write notes for you."
+                  onPress={() => router.push('/ai')}
+                />
+              )}
             </View>
           </>
         }
@@ -88,7 +96,7 @@ function EmptyNotes() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: { paddingHorizontal: spacing.screenX, paddingTop: 6, paddingBottom: 18, gap: 2 },
-  banner: { paddingHorizontal: spacing.screenX },
+  banner: { paddingHorizontal: spacing.screenX, gap: spacing.listGap },
   item: { paddingHorizontal: spacing.screenX },
   first: { paddingTop: 16 },
   empty: { alignItems: 'center', padding: 24, gap: 10 },

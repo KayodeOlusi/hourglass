@@ -175,7 +175,7 @@ function EventForm({ event, settings }: { event: Event | null; settings: UserSet
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="url"
-                style={[type.rowLabel, styles.flex, { color: colors.text }]}
+                style={[type.rowLabel, styles.flex, styles.linkInput, { color: colors.text }]}
               />
             </View>
           </Card>
@@ -269,7 +269,10 @@ const styles = StyleSheet.create({
   chip: { paddingHorizontal: 20, paddingVertical: 10, borderRadius: 999, borderWidth: 1 },
   chipText: { fontFamily: fonts.semibold, fontSize: 14.5 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingTop: 15, paddingBottom: 16, borderBottomWidth: 1 },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: Platform.OS === 'ios' ? 15 : 6 },
+  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16 },
+  // The input sets the row's height: with the row's padding instead, iOS sized it to the font's
+  // metrics and clipped the bottom of the text.
+  linkInput: { height: 52, paddingVertical: 0 },
   descriptionCard: { minHeight: 90 },
   description: { minHeight: 88, padding: 16, paddingTop: 16 },
   remind: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 17, paddingVertical: 16 },

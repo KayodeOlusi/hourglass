@@ -7,10 +7,12 @@ import { eventFromServer, eventServerBody, getEvent, purgeEvent, saveEventRow } 
 import { getNoteRow, noteFromServer, purgeNote, saveNoteRow } from '@/db/notes';
 import { dueEntries, markFailed, markSynced, nextRetryAt, pruneSynced, retryFailedNow, type QueueEntry } from '@/db/queue';
 import { getSettings, SETTINGS_KEY, settingsServerBody } from '@/db/settings';
+import { nextSummaryAttemptAt } from '@/db/summaries';
 import { SyncRequests } from '@/services/requests';
 import type { Event, Note, SyncChange, SyncResponse, SyncResult, UserSettings } from '@/services/types';
 import { useSession } from '@/store/session';
 import { useSyncStore } from '@/store/sync';
+import { refreshSummaries } from '@/summaries';
 
 // Offline-first sync (context doc §7) over POST /api/sync. Local SQLite is the source of truth: every
 // local change has a sync_queue entry that is pending until the server has it, then synced; a failed or
@@ -26,6 +28,8 @@ const PERIODIC_SYNC_MS = 5 * 60 * 1000;
 const MAX_CHANGES = 200; // the server's limit per request
 const MAX_BATCH_CHARS = 1_000_000; // stays well under the server's 5 MB body limit (notes can be long)
 const MAX_ROUNDS = 50; // guards the loop; the next sync carries on
+const SUMMARY_POLL_MS = 10 * 1000; // while the server is writing an AI summary (app open)
+const NOTE_SETTLE_MS = 6000; // the server holds back rows from its last 5s, so the new note comes next sync
 
 // Set during a background run: work stops once it passes (the OS gives only a short window).
 let deadline: number | null = null;
@@ -119,6 +123,10 @@ async function applyResult(entry: QueueEntry, result: SyncResult | undefined) {
   if (result.status === 'rejected') {
     return markFailed(entry, `${result.code ?? 400} ${result.error ?? 'Rejected'}`, true);
   }
+  if (result.status !== 'applied' && result.status !== 'deleted') {
+    // 'failed' (the server broke on this change), or a status this app doesn't know: retry it soon.
+    return markFailed(entry, `${result.code ?? 500} ${result.error ?? 'Not applied'}`, false);
+  }
   const latest = await markSynced(entry);
   if (entry.action === 'DELETE') return;
   if (result.status === 'deleted') {
@@ -162,7 +170,7 @@ async function exchange() {
     }
 
     await applyResponse(entries, data);
-    useSyncStore.getState().changed('events', 'notes', 'settings');
+    useSyncStore.getState().changed('events', 'notes', 'settings', 'summaries');
     // Done once the server has nothing more and nothing new is due (edits made meanwhile are).
     if (!data.has_more && entries.length < MAX_CHANGES && !(await hasDueChanges())) return true;
   }
@@ -190,11 +198,17 @@ async function syncOnce() {
       const at = new Date().toISOString();
       await write(() => setKv(LAST_SYNCED_KEY, at));
       useSyncStore.setState({ lastSyncedAt: at });
+      // AI summaries go up once their event has (it just did, if it was waiting).
+      if (!outOfTime()) {
+        const summaries = await refreshSummaries();
+        if (summaries.completed) scheduleSync(NOTE_SETTLE_MS);
+        else if (summaries.processing && active) scheduleSync(SUMMARY_POLL_MS);
+      }
     }
   } catch (error) {
     console.warn('[sync] failed', error); // retried on the next trigger or timer
   } finally {
-    useSyncStore.getState().changed('events', 'notes', 'settings');
+    useSyncStore.getState().changed('events', 'notes', 'settings', 'summaries');
     useSyncStore.setState({ syncing: false });
     scheduleRetry();
   }
@@ -246,13 +260,15 @@ function scheduleSync(delayMs = 1500) {
   }, delayMs);
 }
 
-// Wakes up when the next failed change is due and retries it.
+// Wakes up when the next failed change (or queued AI summary) is due and retries it.
 function scheduleRetry() {
   if (retryTimer) clearTimeout(retryTimer);
   retryTimer = null;
   if (!active) return;
-  nextRetryAt().then((at) => {
-    if (!at || !active) return;
+  Promise.all([nextRetryAt(), nextSummaryAttemptAt()]).then((times) => {
+    const due = times.filter((time): time is Date => time !== null).map((time) => time.getTime());
+    if (!due.length || !active) return;
+    const at = new Date(Math.min(...due));
     const delay = Math.max(at.getTime() - Date.now(), 1000);
     retryTimer = setTimeout(() => syncNow(), delay);
   });
@@ -288,7 +304,7 @@ function startSync(userId: string) {
     if (owner && owner !== userId) await wipe();
     if (owner !== userId) await write(() => setKv(OWNER_KEY, userId));
     useSyncStore.setState({ lastSyncedAt: await getKv<string>(LAST_SYNCED_KEY) });
-    useSyncStore.getState().changed('events', 'notes', 'settings');
+    useSyncStore.getState().changed('events', 'notes', 'settings', 'summaries');
     if (!stopped && AppState.currentState !== 'background') resume();
   })();
 

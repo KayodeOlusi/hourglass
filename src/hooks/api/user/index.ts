@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert } from 'react-native';
 
-import { db, getKv, setKv, write } from '@/db';
+import { db } from '@/db';
 import { listEvents } from '@/db/events';
 import { getSettings, updateSettings as saveSettings } from '@/db/settings';
 import { useLiveQuery } from '@/hooks/api/shared';
@@ -89,19 +89,4 @@ function useSettings() {
   return { settings: data, loaded, updateSettings };
 }
 
-// AI summaries waitlist (Figma 413:1809). There's no backend for it yet, so the choice is kept on
-// the device until there is.
-const WAITLIST_KEY = 'ai_waitlist_joined';
-
-function useAiWaitlist() {
-  const { data } = useLiveQuery(async () => Boolean(await getKv<boolean>(WAITLIST_KEY)), [], ['settings']);
-
-  async function join() {
-    await write(() => setKv(WAITLIST_KEY, true));
-    useSyncStore.getState().changed('settings');
-  }
-
-  return { joined: data ?? false, join };
-}
-
-export { useProfile, useStats, useSettings, useAiWaitlist };
+export { useProfile, useStats, useSettings };

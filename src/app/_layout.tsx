@@ -11,6 +11,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { startReminders } from '@/reminders';
 import { useSession } from '@/store/session';
 import { startSync } from '@/sync';
 import { useTheme } from '@/theme';
@@ -40,6 +41,11 @@ export default function RootLayout() {
   useEffect(() => {
     if (signedIn && userId) return startSync(userId);
   }, [signedIn, userId]);
+
+  // Local reminders, scheduled from the local events (they fire offline).
+  useEffect(() => {
+    if (signedIn) return startReminders();
+  }, [signedIn]);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();

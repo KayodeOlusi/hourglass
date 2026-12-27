@@ -2,6 +2,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { db, now, write } from '@/db';
 import { enqueue, syncStatusSql } from '@/db/queue';
+import { deleteSummariesForEvent } from '@/db/summaries';
 import { detectPlatform } from '@/lib/links';
 import { normalizeRule } from '@/lib/recurrence';
 import type { CreateEventBody, Event, Synced, SyncStatus, UpdateEventBody } from '@/services/types';
@@ -101,7 +102,8 @@ function updateEvent(id: string, body: UpdateEventBody) {
   });
 }
 
-// Deletes the event and its notes, like the server does; their pending note changes are moot.
+// Deletes the event and its notes, like the server does; their pending note changes are moot, and
+// so are its summaries.
 function deleteEvent(id: string) {
   return write(async () => {
     await db.runAsync(
@@ -109,6 +111,7 @@ function deleteEvent(id: string) {
       id,
     );
     await db.runAsync('DELETE FROM notes WHERE event_id = ?', id);
+    await deleteSummariesForEvent(id);
     await db.runAsync('DELETE FROM events WHERE id = ?', id);
     await enqueue('events', id, 'DELETE');
   });
@@ -121,6 +124,7 @@ async function purgeEvent(id: string) {
     id,
   );
   await db.runAsync('DELETE FROM notes WHERE event_id = ?', id);
+  await deleteSummariesForEvent(id);
   await db.runAsync('DELETE FROM events WHERE id = ?', id);
 }
 

@@ -52,6 +52,31 @@ const MIGRATIONS = [
    ALTER TABLE sync_queue ADD COLUMN next_attempt_at TEXT;
    ALTER TABLE sync_queue ADD COLUMN synced_at TEXT;
    CREATE INDEX sync_queue_by_status ON sync_queue (status, next_attempt_at);`,
+  // AI summaries (see db/summaries.ts): recorded and transcribed here, then sent to the server, which
+  // writes the summary as a note that arrives through sync. Not part of sync_queue: they have their
+  // own endpoint and lifecycle.
+  `CREATE TABLE summaries (
+     id TEXT PRIMARY KEY NOT NULL,
+     event_id TEXT NOT NULL,
+     occurrence_date TEXT NOT NULL,
+     status TEXT NOT NULL,
+     transcript TEXT NOT NULL DEFAULT '',
+     note_id TEXT,
+     error TEXT,
+     attempts INTEGER NOT NULL DEFAULT 0,
+     next_attempt_at TEXT,
+     started_at TEXT NOT NULL,
+     ended_at TEXT,
+     created_at TEXT NOT NULL,
+     updated_at TEXT NOT NULL
+   );
+   CREATE INDEX summaries_by_occurrence ON summaries (event_id, occurrence_date);
+   CREATE INDEX summaries_by_status ON summaries (status);`,
+  // Summaries retry in attempts (see db/summaries.ts): 'waiting' between them, and when the current one
+  // began, to give up on it after a while. Moves rows from the earlier scheme over.
+  `ALTER TABLE summaries ADD COLUMN attempt_started_at TEXT;
+   UPDATE summaries SET attempts = 1, attempt_started_at = updated_at WHERE status = 'processing';
+   UPDATE summaries SET status = 'waiting' WHERE status = 'queued' AND next_attempt_at IS NOT NULL;`,
 ];
 
 function migrate(database: SQLiteDatabase) {
@@ -93,7 +118,9 @@ async function setKv(key: string, value: unknown) {
 
 // Everything the signed-in user had on this device.
 function wipe() {
-  return write(() => db.execAsync('DELETE FROM events; DELETE FROM notes; DELETE FROM sync_queue; DELETE FROM kv;'));
+  return write(() =>
+    db.execAsync('DELETE FROM events; DELETE FROM notes; DELETE FROM summaries; DELETE FROM sync_queue; DELETE FROM kv;'),
+  );
 }
 
 const now = () => new Date().toISOString();

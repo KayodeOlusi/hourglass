@@ -1,15 +1,17 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { CheckSquare, Link, ListBullets, Microphone, NotePencil, TextB, TextItalic } from 'phosphor-react-native';
+import { CheckSquare, Link, ListBullets, Microphone, NotePencil, Stop, TextB, TextItalic } from 'phosphor-react-native';
 import { useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { RecordingBar } from '@/components/ai/recording-bar';
 import { SheetHeader } from '@/components/global/sheet-header';
 import { Text } from '@/components/global/text';
 import { Touchable } from '@/components/global/touchable';
 import { AiBanner } from '@/components/notes/ai-banner';
 import { useOccurrence } from '@/hooks/api/events';
 import { useNote, useNoteAutosave } from '@/hooks/api/notes';
+import { useRecording } from '@/hooks/api/summaries';
 import type { Note } from '@/services/types';
 import { fonts, spacing, type, useTheme } from '@/theme';
 
@@ -37,6 +39,8 @@ function Editor({ note, eventId, date }: EditorProps) {
   const { colors } = useTheme();
   const { occurrence } = useOccurrence(eventId, date);
   const { change, flush } = useNoteAutosave({ noteId: note?.id, eventId, occurrenceDate: date });
+  const recording = useRecording();
+  const recordingThis = recording.isFor(eventId, date);
   const [title, setTitle] = useState(note?.title ?? '');
   const [content, setContent] = useState(note?.content ?? '');
   const selection = useRef<Selection>({ start: content.length, end: content.length });
@@ -50,6 +54,8 @@ function Editor({ note, eventId, date }: EditorProps) {
     await flush();
     router.back();
   };
+
+  const recordWithAi = () => router.push({ pathname: '/ai', params: { eventId, date } });
 
   const updateTitle = (value: string) => {
     setTitle(value);
@@ -113,8 +119,12 @@ function Editor({ note, eventId, date }: EditorProps) {
       {header}
       <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          {!live && (
-            <AiBanner compact title="Summarize with AI" subtitle="Record the event — get notes instantly" onPress={() => router.push('/ai')} />
+          {recordingThis ? (
+            <RecordingBar />
+          ) : (
+            note?.source !== 'ai_summary' && (
+              <AiBanner compact title="Summarize with AI" subtitle="Record the event — get notes automatically" onPress={recordWithAi} />
+            )
           )}
           <TextInput
             value={title}
@@ -154,8 +164,8 @@ function Editor({ note, eventId, date }: EditorProps) {
             <CheckSquare size={21} color={colors.text} />
           </ToolButton>
           <View style={styles.flex} />
-          <ToolButton label="Record with AI" onPress={() => router.push('/ai')}>
-            <Microphone size={21} color={colors.gold} />
+          <ToolButton label={recordingThis ? 'Stop recording' : 'Record with AI'} onPress={recordingThis ? recording.stop : recordWithAi}>
+            {recordingThis ? <Stop size={21} color={colors.danger} weight="fill" /> : <Microphone size={21} color={colors.gold} />}
           </ToolButton>
         </View>
       </KeyboardAvoidingView>

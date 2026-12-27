@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { ArrowRight, Bell, CalendarDots, CaretRight, IconProps, ShieldCheck, Sparkle } from 'phosphor-react-native';
 import { ComponentType, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/global/avatar';
@@ -11,7 +11,8 @@ import { OptionSheet } from '@/components/global/option-sheet';
 import { useTabBarSpace } from '@/components/global/tab-bar';
 import { Text } from '@/components/global/text';
 import { Touchable } from '@/components/global/touchable';
-import { useAiWaitlist, useProfile, useSettings, useStats } from '@/hooks/api/user';
+import { useReminderPermission } from '@/hooks/api/reminders';
+import { useProfile, useSettings, useStats } from '@/hooks/api/user';
 import { formatLeadShort, formatLeadTime } from '@/lib/format';
 import { fonts, radius, spacing, useTheme } from '@/theme';
 
@@ -24,7 +25,7 @@ export default function ProfileScreen() {
   const { user } = useProfile();
   const { stats } = useStats();
   const { settings, updateSettings } = useSettings();
-  const { joined } = useAiWaitlist();
+  const notifications = useReminderPermission();
   const [reminderSheet, setReminderSheet] = useState(false);
   const name = user?.display_name || [user?.first_name, user?.last_name].filter(Boolean).join(' ') || 'Your profile';
 
@@ -61,7 +62,7 @@ export default function ProfileScreen() {
         </View>
 
         <Text variant="eyebrow" color="dim" style={styles.eyebrow}>
-          Coming soon
+          AI notes
         </Text>
         <View style={styles.section}>
           <View style={styles.aiCard}>
@@ -73,11 +74,11 @@ export default function ProfileScreen() {
               </Text>
             </View>
             <Text variant="preview" style={styles.aiText}>
-              Hourglass will listen to your events and turn the audio into ready-made notes — automatically.
+              Record AI notes for an event, and Hourglass turns what it hears into ready-made notes.
             </Text>
             <Touchable onPress={() => router.push('/ai')} style={[styles.aiButton, { backgroundColor: colors.gold }]}>
-              <Text style={styles.aiButtonText}>{joined ? "You're on the waitlist" : 'Join the waitlist'}</Text>
-              {!joined && <ArrowRight size={13} color="#FFFFFF" weight="bold" />}
+              <Text style={styles.aiButtonText}>How it works</Text>
+              <ArrowRight size={13} color="#FFFFFF" weight="bold" />
             </Touchable>
           </View>
         </View>
@@ -87,7 +88,12 @@ export default function ProfileScreen() {
         </Text>
         <View style={styles.section}>
           <Card>
-            <SettingRow icon={Bell} label="Notifications" onPress={() => Linking.openSettings()} />
+            <SettingRow
+              icon={Bell}
+              label="Notifications"
+              value={notifications.granted === null ? undefined : notifications.granted ? 'On' : 'Off'}
+              onPress={notifications.enable}
+            />
             <SettingRow
               icon={CalendarDots}
               label="Default reminder time"

@@ -46,17 +46,23 @@ function formatActivityTime(value: DateInput) {
   return dayOffset(value) === 0 ? formatTime(value) : formatStamp(value);
 }
 
-// Hero pill: "Happening now", "in 25 min", "in 2 hours", "Tomorrow", "Mon, Jun 29".
+// Hero pill: "Happening now", "in < 1 min", "in 25 min", "in 1 hr 20 min", "in 5 hours", "Tomorrow",
+// "Mon, Jun 29". Pass `now` from a ticking clock (hooks/clock) so it counts down.
 function formatUntil(start: DateInput, end: DateInput, now = new Date()) {
   const startMs = toDate(start).getTime();
-  if (startMs <= now.getTime() && toDate(end).getTime() > now.getTime()) return 'Happening now';
-  const diff = startMs - now.getTime();
-  if (diff < HOUR) return `in ${Math.max(1, Math.round(diff / MINUTE))} min`;
-  const offset = dayOffset(start, now);
-  if (offset === 0) {
-    const hours = Math.round(diff / HOUR);
-    return `in ${hours} hour${hours === 1 ? '' : 's'}`;
+  const nowMs = now.getTime();
+  if (toDate(end).getTime() <= nowMs) return 'Ended';
+  if (startMs <= nowMs) return 'Happening now';
+  const diff = startMs - nowMs;
+  if (diff < MINUTE) return 'in < 1 min';
+  const minutes = Math.ceil(diff / MINUTE);
+  if (minutes < 60) return `in ${minutes} min`;
+  if (minutes < 180) {
+    const rest = minutes % 60;
+    return `in ${Math.floor(minutes / 60)} hr${rest ? ` ${rest} min` : ''}`;
   }
+  const offset = dayOffset(start, now);
+  if (offset === 0) return `in ${Math.round(diff / HOUR)} hours`;
   if (offset === 1) return 'Tomorrow';
   return formatWeekdayDate(start);
 }

@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { HeroGradient } from '@/components/global/gradient';
 import { Text } from '@/components/global/text';
 import { Touchable } from '@/components/global/touchable';
+import { useNow } from '@/hooks/clock';
 import { formatTime, formatUntil } from '@/lib/format';
 import { platformLabel } from '@/lib/links';
 import type { Occurrence } from '@/services/types';
@@ -12,13 +13,14 @@ import { colors as palette, fonts, radius } from '@/theme';
 // "Up next" hero card on Home (Figma 413:707).
 function UpNextCard({ occurrence, onPress }: { occurrence: Occurrence; onPress: () => void }) {
   const { event } = occurrence;
+  const now = useNow(1000); // the countdown ticks; only this card re-renders
   return (
     <Touchable onPress={onPress} rippleColor="rgba(255,255,255,0.15)" style={styles.card} accessibilityLabel={`Up next: ${event.title}`}>
       <HeroGradient />
       <View style={styles.content}>
         <View style={styles.pill}>
           <View style={[styles.dot, { backgroundColor: palette.light.goldSoft }]} />
-          <Text style={styles.pillText}>Up next · {formatUntil(occurrence.starts_at, occurrence.ends_at)}</Text>
+          <Text style={styles.pillText}>Up next · {formatUntil(occurrence.starts_at, occurrence.ends_at, new Date(now))}</Text>
         </View>
         <View style={styles.bottom}>
           <Text variant="title" style={styles.title} numberOfLines={2}>

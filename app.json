@@ -32,7 +32,20 @@
       ],
       "expo-secure-store",
       "expo-apple-authentication",
-      "expo-background-task"
+      "expo-background-task",
+      [
+        "expo-notifications",
+        {
+          "color": "#1E3061"
+        }
+      ],
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Hourglass listens through the microphone while you record AI notes for an event.",
+          "speechRecognitionPermission": "Hourglass turns what it hears into text to write your AI notes."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -40,7 +53,12 @@
     },
     "ios": {
       "usesAppleSignIn": true,
-      "bundleIdentifier": "com.kayodeolusi.hourglass"
+      "bundleIdentifier": "com.kayodeolusi.hourglass",
+      "infoPlist": {
+        "UIBackgroundModes": [
+          "audio"
+        ]
+      }
     }
   }
 }

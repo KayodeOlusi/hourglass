@@ -1,4 +1,4 @@
-import { Clock, Link } from 'phosphor-react-native';
+import { Clock, Link, Sparkle } from 'phosphor-react-native';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/global/card';
@@ -39,6 +39,14 @@ function NoteCard({ note, onPress, onLongPress }: { note: Note; onPress: () => v
           <Text variant="captionMedium" color="dim">
             {note.word_count} {note.word_count === 1 ? 'word' : 'words'}
           </Text>
+          {note.source === 'ai_summary' && (
+            <View style={styles.footerItem}>
+              <Sparkle size={13} color={colors.gold} weight="fill" />
+              <Text variant="captionMedium" color="gold">
+                AI summary
+              </Text>
+            </View>
+          )}
         </View>
       </Touchable>
     </Card>

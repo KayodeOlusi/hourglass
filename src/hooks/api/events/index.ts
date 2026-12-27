@@ -1,30 +1,25 @@
+import { useState } from 'react';
 import { Alert } from 'react-native';
 
 import * as LocalEvents from '@/db/events';
+import { loadOccurrences } from '@/db/occurrences';
 import { getSettings } from '@/db/settings';
 import { useLiveQuery, useSync } from '@/hooks/api/shared';
+import { useNow } from '@/hooks/clock';
 import { getDeviceLocale } from '@/lib/device';
 import { occurrencesBetween, validateSchedule } from '@/lib/recurrence';
 import { DAY_MS } from '@/lib/time';
+import { requestReminderPermission } from '@/reminders';
 import type { CreateEventBody, Event, Occurrence, UpdateEventBody } from '@/services/types';
+import { useRecorder } from '@/store/recorder';
 import { useSyncStore } from '@/store/sync';
 import { scheduleSync } from '@/sync';
-
-// Every occurrence of the user's events overlapping [from, to), soonest first. FLOATING settings
-// place events in the device's current time zone, FIXED in the zone they were made in.
-async function loadOccurrences(from: Date, to: Date, limit: number) {
-  const [events, settings] = await Promise.all([LocalEvents.listEvents(), getSettings()]);
-  const deviceZone = getDeviceLocale().timezone;
-  const occurrences: Occurrence[] = events.flatMap((event) => {
-    const zone = settings.timezone_behavior === 'FLOATING' ? deviceZone : event.timezone;
-    return occurrencesBetween(event, from, to, zone).map((occurrence) => ({ ...occurrence, event }));
-  });
-  return occurrences.sort((a, b) => a.starts_at.localeCompare(b.starts_at)).slice(0, limit);
-}
+import { abortRecording } from '@/summaries/recorder';
 
 // Home: occurrences from now over the next `days` (in-progress ones included). upNext is the hero
 // card, upcoming the list under it. `pastDays` also includes recent ones (the note picker). Works
-// offline; refresh() syncs with the server.
+// offline; refresh() syncs with the server, and `refreshing` is true only while a pull-to-refresh is
+// syncing. Background syncs (every 10s while an AI summary is being written) don't show the spinner.
 function useOccurrences({ days = 30, pastDays = 0, limit = 100 }: { days?: number; pastDays?: number; limit?: number } = {}) {
   const { data, loaded } = useLiveQuery(
     () => {
@@ -34,9 +29,16 @@ function useOccurrences({ days = 30, pastDays = 0, limit = 100 }: { days?: numbe
     [days, pastDays, limit],
     ['events', 'settings'],
   );
-  const { syncing, refresh } = useSync();
-  const occurrences = data ?? [];
-  return { occurrences, upNext: occurrences[0] ?? null, upcoming: occurrences.slice(1), loaded, refreshing: syncing, refresh };
+  const { refresh: sync } = useSync();
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = () => {
+    setRefreshing(true);
+    sync().finally(() => setRefreshing(false));
+  };
+  // Without past days, an occurrence drops off once it ends, without waiting for the next read.
+  const now = useNow(15_000);
+  const occurrences = (data ?? []).filter((occurrence) => pastDays > 0 || Date.parse(occurrence.ends_at) > now);
+  return { occurrences, upNext: occurrences[0] ?? null, upcoming: occurrences.slice(1), loaded, refreshing, refresh };
 }
 
 // One occurrence of an event (detail screen). `date` is its occurrence_date; without it, the next one.
@@ -93,6 +95,8 @@ function useEventActions() {
     if (!(await check(schedule))) return null;
     const event = await LocalEvents.createEvent(body, defaults);
     changed();
+    // The first event with a reminder is when notifications start to matter.
+    if (event.reminder_minutes !== null) requestReminderPermission().catch(() => undefined);
     return event;
   }
 
@@ -112,8 +116,9 @@ function useEventActions() {
   }
 
   async function deleteEvent(id: string) {
+    if (useRecorder.getState().eventId === id) abortRecording();
     await LocalEvents.deleteEvent(id);
-    useSyncStore.getState().changed('events', 'notes');
+    useSyncStore.getState().changed('events', 'notes', 'summaries');
     scheduleSync();
   }
 

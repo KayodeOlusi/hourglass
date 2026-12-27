@@ -13,7 +13,7 @@ type AiBannerProps = {
   compact?: boolean; // the editor's dashed variant (Figma 413:1468) vs the notes list card (413:1313)
 };
 
-// "AI note summaries · SOON" teaser; opens the AI sheet.
+// AI notes entry point (record this event, or learn about it); opens the AI sheet.
 function AiBanner({ title, subtitle, onPress, compact }: AiBannerProps) {
   const { colors } = useTheme();
   const tile = compact ? 34 : 38;
@@ -30,25 +30,11 @@ function AiBanner({ title, subtitle, onPress, compact }: AiBannerProps) {
         <Sparkle size={compact ? 17 : 19} color="#FFFFFF" weight="fill" />
       </View>
       <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <Text style={{ fontFamily: fonts.semibold, fontSize: compact ? 14 : 14.5, color: colors.text }}>{title}</Text>
-          {!compact && <SoonBadge />}
-        </View>
+        <Text style={{ fontFamily: fonts.semibold, fontSize: compact ? 14 : 14.5, color: colors.text }}>{title}</Text>
         <Text style={{ fontFamily: fonts.regular, fontSize: compact ? 12 : 13, color: colors.dim }}>{subtitle}</Text>
       </View>
-      {compact ? <SoonBadge /> : <CaretRight size={16} color={colors.gold} />}
+      <CaretRight size={16} color={colors.gold} />
     </Touchable>
-  );
-}
-
-function SoonBadge() {
-  const { colors } = useTheme();
-  return (
-    <View style={[styles.badge, { backgroundColor: colors.gold }]}>
-      <Text variant="badge" style={{ color: '#FFFFFF' }}>
-        SOON
-      </Text>
-    </View>
   );
 }
 
@@ -58,8 +44,6 @@ const styles = StyleSheet.create({
   compact: { gap: 11, paddingHorizontal: 16, paddingVertical: 14, borderStyle: 'dashed' },
   tile: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 2 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  badge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 5 },
 });
 
 export { AiBanner };

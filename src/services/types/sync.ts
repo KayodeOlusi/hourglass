@@ -13,11 +13,12 @@ type SyncChange = { table: SyncTable; action: SyncAction; id: string; data?: Rec
 type SyncBody = { cursor: string | null; changes: SyncChange[] };
 
 // One per change, in the same order. applied: the server has it (record = its saved copy). deleted:
-// it was deleted elsewhere, and the delete wins. rejected: refused (code, error); the rest still apply.
+// it was deleted elsewhere, and the delete wins. rejected: refused (code, error); retrying won't help
+// until something changes. failed: the server broke on it (5xx code); send it again. The rest still apply.
 type SyncResult = {
   table: SyncTable | null;
   id: string | null;
-  status: 'applied' | 'deleted' | 'rejected';
+  status: 'applied' | 'deleted' | 'rejected' | 'failed';
   code?: number;
   error?: string;
   record?: Event | Note | UserSettings;

@@ -1,6 +1,7 @@
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
 
+import { syncReminders } from '@/reminders';
 import { useSession } from '@/store/session';
 import { stopSync, syncWithin } from '@/sync';
 
@@ -25,6 +26,8 @@ TaskManager.defineTask(TASK, async () => {
     const expiration = BackgroundTask.addExpirationListener(stopSync);
     try {
       await syncWithin(BUDGET_MS);
+      // Rolls the reminder window forward and picks up events changed on other devices.
+      await syncReminders();
     } finally {
       expiration.remove();
     }

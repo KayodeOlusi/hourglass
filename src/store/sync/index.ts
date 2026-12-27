@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-type Table = 'events' | 'notes' | 'settings';
+type Table = 'events' | 'notes' | 'settings' | 'summaries';
 
 type SyncState = {
   // Bumped whenever a local table changes, so live queries re-read it.
@@ -12,7 +12,7 @@ type SyncState = {
 };
 
 const useSyncStore = create<SyncState>((set) => ({
-  versions: { events: 0, notes: 0, settings: 0 },
+  versions: { events: 0, notes: 0, settings: 0, summaries: 0 },
   online: true,
   syncing: false,
   lastSyncedAt: null,
